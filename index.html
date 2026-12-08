@@ -1,0 +1,1318 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>북 퀴즈 플래시카드 | 전자칠판 수업용</title>
+
+  <!-- Fonts: Pretendard & Noto Sans KR + Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', '"Plus Jakarta Sans"', 'sans-serif'],
+            en: ['"Plus Jakarta Sans"', '"Noto Sans KR"', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #F6F7FB;
+      color: #0F172A;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 3D Flip Card Mechanics */
+    .perspective-stage {
+      perspective: 1600px;
+    }
+
+    .flip-card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+
+    .flip-card-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+
+    .flip-card-face {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      -webkit-backface-visibility: hidden;
+      backface-visibility: hidden;
+      border-radius: 1.25rem;
+    }
+
+    .flip-card-front {
+      transform: rotateY(180deg);
+    }
+
+    /* Facedown Card Back Design */
+    .card-facedown-bg {
+      background-color: #1E293B;
+      background-image:
+        radial-gradient(rgba(255, 255, 255, 0.13) 1.5px, transparent 1.5px),
+        linear-gradient(145deg, #1E293B 0%, #312E81 60%, #3730A3 100%);
+      background-size: 22px 22px, 100% 100%;
+    }
+
+    /* Smooth Answer Reveal Animation */
+    @keyframes revealPop {
+      0% {
+        opacity: 0;
+        transform: translateY(10px) scale(0.97);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .animate-reveal {
+      animation: revealPop 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Hide Horizontal Scrollbar cleanly */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- ===================================================================== -->
+  <!-- 1. TOP HEADER & REAL-TIME BOOK TITLE SEARCH WITH AUTOCOMPLETE PREVIEW -->
+  <!-- ===================================================================== -->
+  <header class="w-full bg-white border-b border-slate-200/90 sticky top-0 z-30 shadow-xs">
+    <div class="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 py-2.5 space-y-2">
+      
+      <!-- Top Row: Brand Title + Prominent Book Search Bar with Dropdown Preview + Sync Status -->
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        
+        <!-- Brand Identity -->
+        <div class="flex items-center justify-between gap-3 shrink-0">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+              </svg>
+            </div>
+            <div>
+              <span class="text-[10px] font-extrabold tracking-wider uppercase text-indigo-600 block leading-none">Smartboard Reading Class</span>
+              <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">북 퀴즈 플래시카드</h1>
+            </div>
+          </div>
+
+          <!-- Mobile Sync Button -->
+          <button type="button" onclick="openSyncModal()" class="lg:hidden px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs">
+            <span>📊</span>
+            <span>시트 연동</span>
+          </button>
+        </div>
+
+        <!-- Prominent Book Search Input + Real-Time Autocomplete Preview Dropdown -->
+        <div id="search-wrapper" class="relative flex-1 max-w-3xl flex items-center gap-2">
+          <div class="relative flex-1">
+            <svg class="w-5 h-5 text-indigo-600 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+            </svg>
+            <input
+              id="book-search-input"
+              type="text"
+              autocomplete="off"
+              placeholder="책 제목 검색 (글자 입력 시 아래에 책 미리보기가 나타납니다)"
+              aria-label="책 제목 검색"
+              aria-expanded="false"
+              aria-controls="search-preview-dropdown"
+              class="w-full pl-11 pr-10 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200/70 focus:bg-white text-slate-900 font-en font-bold text-sm sm:text-base border-2 border-slate-200 focus:border-indigo-600 focus:outline-none transition"
+            />
+            <button
+              id="clear-search-btn"
+              type="button"
+              title="검색어 지우기"
+              class="hidden absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-300 hover:bg-slate-400 text-slate-800 font-bold text-xs items-center justify-center transition cursor-pointer"
+            >
+              ✕
+            </button>
+
+            <!-- Real-Time Search Autocomplete Preview Dropdown -->
+            <div
+              id="search-preview-dropdown"
+              role="listbox"
+              class="hidden absolute left-0 right-0 top-[calc(100%+6px)] z-50 bg-white rounded-2xl border-2 border-indigo-200 shadow-2xl overflow-hidden max-h-80 overflow-y-auto"
+            >
+              <!-- Autocomplete Preview Items Rendered Dynamically -->
+            </div>
+          </div>
+
+          <button
+            id="show-all-books-btn"
+            type="button"
+            class="shrink-0 px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm border border-slate-200 transition active:scale-95 cursor-pointer"
+          >
+            전체 도서
+          </button>
+        </div>
+
+        <!-- Desktop Spreadsheet Sync Status & Quick Refresh -->
+        <div class="hidden lg:flex items-center gap-2 shrink-0">
+          <span id="sync-badge" class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold border border-slate-200">
+            기본 데이터 준비됨
+          </span>
+          <button
+            id="header-quick-refresh-btn"
+            type="button"
+            title="구글 스프레드시트 최신 데이터 즉시 새로고침"
+            class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold border border-slate-200 flex items-center gap-1 transition active:scale-95 cursor-pointer"
+          >
+            <span>🔄</span>
+            <span>새로고침</span>
+          </button>
+          <button
+            type="button"
+            onclick="openSyncModal()"
+            class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shadow-xs transition active:scale-95 cursor-pointer"
+          >
+            <span>📊</span>
+            <span>스프레드시트 연동</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Second Row: Quick Book Selection Pills -->
+      <div class="flex items-center gap-2.5 pt-1 border-t border-slate-100">
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span class="text-xs font-extrabold text-slate-500">📚 도서 선택</span>
+          <span id="book-count-badge" class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-en font-extrabold text-xs">
+            0권
+          </span>
+        </div>
+        <div id="book-list-container" class="flex items-center gap-1.5 overflow-x-auto py-0.5 no-scrollbar flex-1">
+          <!-- Filtered Book Buttons Rendered Dynamically -->
+        </div>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- 2. MAIN SMARTBOARD STAGE (TOOLBAR + COMPACT 4 FACEDOWN FLASHCARDS)    -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 sm:py-4 flex flex-col justify-between">
+    
+    <!-- Board Top Toolbar -->
+    <div class="w-full bg-white rounded-2xl border border-slate-200/90 px-4 sm:px-5 py-2.5 mb-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <span class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-extrabold tracking-wide">
+          현재 수업 도서
+        </span>
+        <h2 id="active-book-title" class="font-en font-extrabold text-xl sm:text-2xl text-slate-900 tracking-tight">
+          Grandad and Meg
+        </h2>
+        <span id="active-book-meta" class="text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">
+          총 4문항
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button
+          id="flip-all-back-btn"
+          type="button"
+          class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-extrabold text-xs sm:text-sm flex items-center gap-1.5 transition active:scale-95 cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+          </svg>
+          <span>카드 모두 다시 뒤집기</span>
+        </button>
+
+        <button
+          id="shuffle-cards-btn"
+          type="button"
+          class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-bold text-xs sm:text-sm flex items-center gap-1 transition active:scale-95 cursor-pointer"
+        >
+          <span>🔀</span>
+          <span>위치 섞기</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 4-Card Wide Landscape Grid (Compact 2/3 height: ~275px-295px for 16:9 Smartboard) -->
+    <section aria-label="북 퀴즈 플래시카드 4장 보드" class="flex-1 flex items-center">
+      <div id="cards-grid" class="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 xl:gap-5">
+        <!-- 4 Flashcards Rendered Here -->
+      </div>
+    </section>
+
+    <!-- Bottom Classroom Guide -->
+    <footer class="w-full pt-3 pb-0.5 text-center text-xs text-slate-500 font-medium">
+      💡 <strong>수업 진행:</strong> ① 뒤집어진 카드를 터치해 <strong>질문</strong> 공개 → ② 아이들 대답 후 <strong class="text-emerald-700">정답 확인</strong> 버튼으로 정답 공개
+    </footer>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- 3. GOOGLE SPREADSHEET SYNC MODAL                                      -->
+  <!-- ===================================================================== -->
+  <div id="sync-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+      
+      <!-- Modal Header -->
+      <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-lg sm:text-xl font-extrabold text-slate-900">구글 스프레드시트('북퀴즈') 연동 설정</h3>
+          <p class="text-xs text-slate-500 mt-0.5">시트의 <code class="font-bold text-indigo-600">책제목</code>, <code class="font-bold text-indigo-600">질문</code>, <code class="font-bold text-indigo-600">정답</code> 데이터를 불러옵니다.</p>
+        </div>
+        <button type="button" onclick="closeSyncModal()" class="w-9 h-9 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 font-bold flex items-center justify-center transition cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <!-- Modal Tabs -->
+      <div class="px-6 pt-3 border-b border-slate-200 flex gap-5 bg-white text-sm font-extrabold">
+        <button type="button" data-tab="panel-url" class="modal-tab-btn pb-3 border-b-2 border-indigo-600 text-indigo-600 transition cursor-pointer">
+          1. 구글 스프레드시트 URL 연동
+        </button>
+        <button type="button" data-tab="panel-paste" class="modal-tab-btn pb-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition cursor-pointer">
+          2. 텍스트 붙여넣기 연동
+        </button>
+      </div>
+
+      <!-- Modal Content -->
+      <div class="p-6 overflow-y-auto space-y-5 flex-1">
+        
+        <!-- TAB 1: URL Sync -->
+        <div id="panel-url" class="modal-tab-panel space-y-4">
+          <div class="p-4 rounded-2xl bg-indigo-50 border border-indigo-100 text-xs sm:text-sm text-indigo-950 leading-relaxed">
+            <strong>안내:</strong> 구글 시트 우측 상단 <strong>[공유] → '링크가 있는 모든 사용자(뷰어)'</strong>로 설정되어 있으면 페이지가 열릴 때마다 자동으로 최신 퀴즈를 가져옵니다.
+          </div>
+
+          <div>
+            <label for="sheet-url-input" class="block text-xs font-extrabold text-slate-700 mb-1.5">구글 스프레드시트 URL</label>
+            <input
+              id="sheet-url-input"
+              type="url"
+              class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-en focus:outline-none focus:ring-2 focus:ring-indigo-600"
+              placeholder="https://docs.google.com/spreadsheets/d/..."
+            />
+          </div>
+
+          <div>
+            <label for="sheet-tab-input" class="block text-xs font-extrabold text-slate-700 mb-1.5">시트 탭 이름 (선택 사항, 예: 북퀴즈)</label>
+            <input
+              id="sheet-tab-input"
+              type="text"
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
+              placeholder="비워두면 첫 번째 시트를 자동으로 불러옵니다"
+            />
+          </div>
+
+          <div id="url-sync-feedback" class="hidden p-3.5 rounded-xl text-xs sm:text-sm font-bold"></div>
+
+          <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+            <button
+              id="save-and-sync-btn"
+              type="button"
+              class="flex-1 py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm shadow-xs transition cursor-pointer"
+            >
+              불러오기 및 저장
+            </button>
+            <button
+              id="refresh-sync-btn"
+              type="button"
+              class="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <span>🔄</span>
+              <span>새로고침(동기화)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 2: Copy & Paste Sync -->
+        <div id="panel-paste" class="modal-tab-panel hidden space-y-4">
+          <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-100 text-xs sm:text-sm text-emerald-950 leading-relaxed">
+            <strong>공유 설정 없이 즉시 연동:</strong> 구글 스프레드시트에서 <strong>책제목 / 질문 / 정답</strong> 열을 드래그해 복사(<kbd class="font-en bg-white px-1.5 py-0.5 rounded border">Ctrl+C</kbd>)한 뒤 아래 입력창에 붙여넣기(<kbd class="font-en bg-white px-1.5 py-0.5 rounded border">Ctrl+V</kbd>)하세요.
+          </div>
+
+          <div>
+            <label for="paste-textarea" class="block text-xs font-extrabold text-slate-700 mb-1.5">시트 데이터 붙여넣기</label>
+            <textarea
+              id="paste-textarea"
+              rows="6"
+              class="w-full px-4 py-3 rounded-xl border border-slate-300 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              placeholder="책제목&#9;질문&#9;정답&#10;Grandad and Meg&#9;Does grandad have a pet?&#9;Yes, he does.&#10;Grandad and Meg&#9;What is the pet's name?&#9;Meg"
+            ></textarea>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <button
+              id="apply-paste-btn"
+              type="button"
+              class="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-xs transition cursor-pointer"
+            >
+              붙여넣은 데이터 적용하기
+            </button>
+            <button
+              id="reset-default-data-btn"
+              type="button"
+              class="py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition cursor-pointer"
+            >
+              기본 예제 복원
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-3 transition-all duration-300">
+    <div class="px-5 py-3 rounded-2xl bg-slate-900 text-white text-sm font-bold shadow-xl flex items-center gap-2">
+      <span id="toast-icon">✨</span>
+      <span id="toast-text">알림 메시지</span>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 4. JAVASCRIPT LOGIC                                                   -->
+  <!-- ===================================================================== -->
+  <script>
+    // Default Google Spreadsheet Configuration
+    const DEFAULT_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1qI_ySTYnLrDDPNgPTUc3M_WL2ABT1x0ofzW4mBlPc5s/edit';
+    const DEFAULT_SHEET_ID = '1qI_ySTYnLrDDPNgPTUc3M_WL2ABT1x0ofzW4mBlPc5s';
+
+    const STORAGE_KEYS = {
+      ITEMS: 'smartboard_book_quiz_items_v1',
+      URL: 'smartboard_book_quiz_url_v1',
+      TAB: 'smartboard_book_quiz_tab_v1'
+    };
+
+    // Built-in Fallback & Initial Dataset (Exact items requested)
+    const BUILTIN_QUIZ_DATA = [
+      {
+        id: 'builtin-1',
+        bookTitle: 'Grandad and Meg',
+        question: 'Does grandad have a pet?',
+        answer: 'Yes, he does.'
+      },
+      {
+        id: 'builtin-2',
+        bookTitle: 'Grandad and Meg',
+        question: "What is the pet's name?",
+        answer: 'Meg'
+      },
+      {
+        id: 'builtin-3',
+        bookTitle: 'Grandad and Meg',
+        question: 'What kind of animal is Meg?',
+        answer: 'A bird'
+      },
+      {
+        id: 'builtin-4',
+        bookTitle: 'Grandad and Meg',
+        question: "Who cleans Meg's cage?",
+        answer: 'Grandad'
+      },
+      {
+        id: 'builtin-5',
+        bookTitle: "Kipper's Idea",
+        question: 'Who was painting the wall?',
+        answer: ''
+      }
+    ];
+
+    // Global State
+    const state = {
+      allItems: [],
+      searchQuery: '',
+      isDropdownOpen: false,
+      highlightedIndex: -1,
+      selectedBook: 'Grandad and Meg',
+      activeCards: [],       // Always 4 slots for the 4-card smartboard layout
+      flippedMap: {},        // { [slotId]: boolean } -> false: facedown, true: question shown
+      answerShownMap: {}     // { [slotId]: boolean } -> false: hidden, true: answer shown
+    };
+
+    // DOM References
+    const searchWrapper = document.getElementById('search-wrapper');
+    const bookSearchInput = document.getElementById('book-search-input');
+    const clearSearchBtn = document.getElementById('clear-search-btn');
+    const searchPreviewDropdown = document.getElementById('search-preview-dropdown');
+    const showAllBooksBtn = document.getElementById('show-all-books-btn');
+    const bookCountBadge = document.getElementById('book-count-badge');
+    const bookListContainer = document.getElementById('book-list-container');
+
+    const activeBookTitleEl = document.getElementById('active-book-title');
+    const activeBookMetaEl = document.getElementById('active-book-meta');
+    const flipAllBackBtn = document.getElementById('flip-all-back-btn');
+    const shuffleCardsBtn = document.getElementById('shuffle-cards-btn');
+    const cardsGrid = document.getElementById('cards-grid');
+    const syncBadge = document.getElementById('sync-badge');
+    const headerQuickRefreshBtn = document.getElementById('header-quick-refresh-btn');
+    const syncModal = document.getElementById('sync-modal');
+    const sheetUrlInput = document.getElementById('sheet-url-input');
+    const sheetTabInput = document.getElementById('sheet-tab-input');
+    const urlSyncFeedback = document.getElementById('url-sync-feedback');
+    const saveAndSyncBtn = document.getElementById('save-and-sync-btn');
+    const refreshSyncBtn = document.getElementById('refresh-sync-btn');
+    const pasteTextarea = document.getElementById('paste-textarea');
+    const applyPasteBtn = document.getElementById('apply-paste-btn');
+    const resetDefaultDataBtn = document.getElementById('reset-default-data-btn');
+
+    // Utility: Escape HTML
+    function escapeHTML(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Utility: Toast Message
+    let toastTimeout = null;
+    function showToast(message, icon = '✨') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-icon').textContent = icon;
+      document.getElementById('toast-text').textContent = message;
+      toast.classList.remove('opacity-0', 'translate-y-3');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', 'translate-y-3');
+      }, 2600);
+    }
+
+    // Utility: Web Speech API English Pronunciation (en-US)
+    window.speakEnglish = function(text, event) {
+      if (event) event.stopPropagation();
+      if (!text || !('speechSynthesis' in window)) {
+        showToast('이 브라우저에서는 음성 듣기를 지원하지 않습니다.', '🔇');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-US';
+      utterance.rate = 0.9; // Clear, teacher-friendly pace
+      window.speechSynthesis.speak(utterance);
+    };
+
+    // Extract Google Sheet ID from any Google Sheets URL
+    function extractSheetId(url) {
+      if (!url) return null;
+      const match = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      return match ? match[1] : null;
+    }
+
+    // Parse CSV or TSV (Google Sheet Export or Copy-Paste) into Quiz Objects
+    function parseSheetText(rawText) {
+      const trimmed = (rawText || '').trim();
+      if (!trimmed) return [];
+
+      const firstLine = trimmed.split(/\r?\n/)[0];
+      const delimiter = firstLine.includes('\t') ? '\t' : ',';
+
+      const rows = [];
+      let currentRow = [];
+      let currentCell = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < trimmed.length; i++) {
+        const ch = trimmed[i];
+        const nextCh = trimmed[i + 1];
+
+        if (inQuotes) {
+          if (ch === '"' && nextCh === '"') {
+            currentCell += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            currentCell += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === delimiter) {
+            currentRow.push(currentCell.trim());
+            currentCell = '';
+          } else if (ch === '\r' && nextCh === '\n') {
+            currentRow.push(currentCell.trim());
+            rows.push(currentRow);
+            currentRow = [];
+            currentCell = '';
+            i++;
+          } else if (ch === '\n' || ch === '\r') {
+            currentRow.push(currentCell.trim());
+            rows.push(currentRow);
+            currentRow = [];
+            currentCell = '';
+          } else {
+            currentCell += ch;
+          }
+        }
+      }
+      if (currentCell.length > 0 || currentRow.length > 0) {
+        currentRow.push(currentCell.trim());
+        rows.push(currentRow);
+      }
+
+      if (rows.length === 0) return [];
+
+      // Detect Header Row ('책제목', '질문', '정답')
+      let bookCol = 0;
+      let questionCol = 1;
+      let answerCol = 2;
+      let startRow = 0;
+
+      const normalizedHeader = rows[0].map(c => c.replace(/\s+/g, '').toLowerCase());
+      const hasHeader = normalizedHeader.some(h =>
+        h.includes('책') || h.includes('book') || h.includes('질문') || h.includes('question')
+      );
+
+      if (hasHeader) {
+        startRow = 1;
+        normalizedHeader.forEach((h, idx) => {
+          if (h.includes('책') || h.includes('book') || h.includes('제목')) bookCol = idx;
+          else if (h.includes('질문') || h.includes('question') || h.includes('문제')) questionCol = idx;
+          else if (h.includes('정답') || h.includes('answer') || h.includes('답')) answerCol = idx;
+        });
+      }
+
+      const items = [];
+      let lastBookTitle = '';
+
+      for (let r = startRow; r < rows.length; r++) {
+        const row = rows[r];
+        const rawBook = (row[bookCol] || '').trim();
+        const question = (row[questionCol] || '').trim();
+        const answer = (row[answerCol] || '').trim();
+
+        if (rawBook) {
+          lastBookTitle = rawBook;
+        }
+        const bookTitle = rawBook || lastBookTitle;
+
+        if (!bookTitle || !question) continue;
+
+        items.push({
+          id: `sheet-${r}-${Date.now()}`,
+          bookTitle,
+          question,
+          answer
+        });
+      }
+
+      return items;
+    }
+
+    // Fetch Live Quiz Data from Google Sheets GViz CSV Endpoint
+    async function fetchFromGoogleSheet(url, tabName = '', isSilent = false) {
+      const sheetId = extractSheetId(url) || DEFAULT_SHEET_ID;
+      let endpoint = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv`;
+      if (tabName && tabName.trim()) {
+        endpoint += `&sheet=${encodeURIComponent(tabName.trim())}`;
+      }
+
+      try {
+        const response = await fetch(endpoint, { cache: 'no-store' });
+        if (!response.ok) {
+          throw new Error('시트에 접근할 수 없습니다. 공유 설정을 확인해주세요.');
+        }
+
+        const text = await response.text();
+        if (text.trim().startsWith('<!DOCTYPE html') || text.includes('ServiceLogin')) {
+          throw new Error('시트가 비공개 상태입니다. [공유 > 링크가 있는 모든 사용자(뷰어)]로 설정해주세요.');
+        }
+
+        const parsed = parseSheetText(text);
+        if (parsed.length === 0) {
+          throw new Error('시트에서 유효한 질문 데이터(책제목, 질문, 정답)를 찾지 못했습니다.');
+        }
+
+        state.allItems = parsed;
+        localStorage.setItem(STORAGE_KEYS.ITEMS, JSON.stringify(parsed));
+        localStorage.setItem(STORAGE_KEYS.URL, url);
+        localStorage.setItem(STORAGE_KEYS.TAB, tabName || '');
+
+        syncBadge.textContent = `실시간 시트 연동됨 (${parsed.length}문항)`;
+        syncBadge.className = 'px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-extrabold border border-emerald-200';
+
+        const books = getUniqueBookTitles();
+        const nextBook = books.includes(state.selectedBook) ? state.selectedBook : books[0];
+        renderBookList();
+        if (nextBook) {
+          selectBook(nextBook);
+        }
+        return parsed;
+      } catch (err) {
+        if (isSilent) {
+          syncBadge.textContent = `기본 데이터 사용 중 (${state.allItems.length}문항)`;
+          syncBadge.className = 'px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold border border-slate-200';
+          return null;
+        }
+        throw err;
+      }
+    }
+
+    // Get Unique Book Titles in Spreadsheet Order
+    function getUniqueBookTitles() {
+      const seen = new Set();
+      const titles = [];
+      state.allItems.forEach(item => {
+        if (item.bookTitle && !seen.has(item.bookTitle)) {
+          seen.add(item.bookTitle);
+          titles.push(item.bookTitle);
+        }
+      });
+      return titles;
+    }
+
+    // Filter Books Case-Insensitively Containing Search Query
+    function getFilteredBooks() {
+      const titles = getUniqueBookTitles();
+      const q = (state.searchQuery || '').trim().toLowerCase();
+      if (!q) return titles;
+      return titles.filter(title => title.toLowerCase().includes(q));
+    }
+
+    // Highlight matching substring inside book title (Case-Insensitive)
+    function highlightMatchingTitle(title, query) {
+      const cleanQuery = (query || '').trim();
+      if (!cleanQuery) return escapeHTML(title);
+
+      const escapedRegex = cleanQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(`(${escapedRegex})`, 'gi');
+      const parts = title.split(regex);
+
+      return parts.map((part, idx) =>
+        idx % 2 === 1
+          ? `<mark class="bg-amber-200 text-slate-950 px-1 py-0.5 rounded font-extrabold">${escapeHTML(part)}</mark>`
+          : escapeHTML(part)
+      ).join('');
+    }
+
+    // Open / Close Real-Time Search Preview Dropdown
+    function openSearchDropdown() {
+      state.isDropdownOpen = true;
+      bookSearchInput.setAttribute('aria-expanded', 'true');
+      renderSearchPreviewDropdown();
+    }
+
+    function closeSearchDropdown() {
+      state.isDropdownOpen = false;
+      state.highlightedIndex = -1;
+      bookSearchInput.setAttribute('aria-expanded', 'false');
+      searchPreviewDropdown.classList.add('hidden');
+    }
+
+    // Render Real-Time Search Preview Dropdown
+    function renderSearchPreviewDropdown() {
+      if (!state.isDropdownOpen) {
+        searchPreviewDropdown.classList.add('hidden');
+        return;
+      }
+
+      const matches = getFilteredBooks();
+      const query = state.searchQuery.trim();
+
+      searchPreviewDropdown.classList.remove('hidden');
+
+      if (matches.length === 0) {
+        searchPreviewDropdown.innerHTML = `
+          <div class="px-4 py-4 text-center text-sm text-slate-500 font-bold bg-slate-50">
+            🔍 '<span class="text-indigo-600">${escapeHTML(query)}</span>'을(를) 포함하는 책 제목이 없습니다.
+          </div>
+        `;
+        return;
+      }
+
+      const headerBar = `
+        <div class="px-4 py-2 bg-slate-50 border-b border-slate-100 flex items-center justify-between text-[11px] font-extrabold text-slate-500">
+          <span>${query ? `'${escapeHTML(query)}' 검색 미리보기 (${matches.length}권 일치)` : `전체 등록 도서 미리보기 (${matches.length}권)`}</span>
+          <span class="hidden sm:inline text-slate-400">↑↓ 이동 · Enter 선택</span>
+        </div>
+      `;
+
+      const listHtml = matches.map((book, idx) => {
+        const count = state.allItems.filter(item => item.bookTitle === book).length;
+        const isCurrent = book === state.selectedBook;
+        const isHighlighted = idx === state.highlightedIndex;
+
+        const rowClasses = isHighlighted
+          ? 'bg-indigo-100/90 text-indigo-950'
+          : isCurrent
+            ? 'bg-indigo-50/70 hover:bg-indigo-100/80 text-slate-900'
+            : 'hover:bg-slate-50 text-slate-800';
+
+        return `
+          <button
+            type="button"
+            role="option"
+            aria-selected="${isHighlighted || isCurrent}"
+            data-book-index="${idx}"
+            onclick="selectBookFromPreview('${escapeHTML(book).replace(/'/g, "\\'")}')"
+            class="w-full px-4 py-2.5 text-left flex items-center justify-between gap-3 border-b border-slate-100 last:border-b-0 transition cursor-pointer ${rowClasses}"
+          >
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-base shrink-0">📖</span>
+              <span class="font-en font-extrabold text-sm sm:text-base truncate">
+                ${highlightMatchingTitle(book, query)}
+              </span>
+              ${isCurrent ? '<span class="shrink-0 px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-extrabold">선택됨</span>' : ''}
+            </div>
+            <span class="shrink-0 px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-700 font-extrabold text-xs border border-slate-200">
+              ${count}문항
+            </span>
+          </button>
+        `;
+      }).join('');
+
+      searchPreviewDropdown.innerHTML = headerBar + listHtml;
+    }
+
+    // Select a Book from the Search Autocomplete Preview Dropdown
+    window.selectBookFromPreview = function(bookTitle) {
+      selectBook(bookTitle);
+      closeSearchDropdown();
+      showToast(`'${bookTitle}' 퀴즈 카드를 불러왔습니다.`, '📖');
+    };
+
+    // Render Real-Time Filtered Book Selection Buttons
+    function renderBookList() {
+      const filteredBooks = getFilteredBooks();
+      bookCountBadge.textContent = `${filteredBooks.length}권`;
+
+      // Toggle Clear ('X') button inside search bar
+      if (state.searchQuery.trim().length > 0) {
+        clearSearchBtn.classList.remove('hidden');
+        clearSearchBtn.classList.add('flex');
+      } else {
+        clearSearchBtn.classList.add('hidden');
+        clearSearchBtn.classList.remove('flex');
+      }
+
+      if (filteredBooks.length === 0) {
+        bookListContainer.innerHTML = `
+          <div class="py-1 px-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+            '${escapeHTML(state.searchQuery)}'을(를) 포함하는 책 제목이 없습니다.
+          </div>
+        `;
+        return;
+      }
+
+      bookListContainer.innerHTML = filteredBooks.map(book => {
+        const isSelected = book === state.selectedBook;
+        const count = state.allItems.filter(item => item.bookTitle === book).length;
+        const activeStyle = isSelected
+          ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+          : 'bg-white hover:bg-indigo-50 text-slate-800 hover:text-indigo-700 border-slate-200';
+
+        return `
+          <button
+            type="button"
+            onclick="selectBook('${escapeHTML(book).replace(/'/g, "\\'")}')"
+            class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-en font-extrabold text-xs sm:text-sm transition active:scale-95 cursor-pointer ${activeStyle}"
+          >
+            <span>📖</span>
+            <span>${escapeHTML(book)}</span>
+            <span class="px-1.5 py-0.5 rounded-md text-[11px] ${isSelected ? 'bg-indigo-500 text-white' : 'bg-slate-100 text-slate-600'}">
+              ${count}문항
+            </span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    // Build 4 Card Slots for Selected Book (Pads with placeholder if < 4 questions)
+    function buildFourCardSlots(bookTitle) {
+      const bookQuestions = state.allItems.filter(item => item.bookTitle === bookTitle);
+      const slots = [];
+
+      for (let i = 0; i < 4; i++) {
+        if (bookQuestions[i]) {
+          slots.push({
+            ...bookQuestions[i],
+            slotId: `slot-${i}-${bookQuestions[i].id}`,
+            isPlaceholder: false
+          });
+        } else {
+          slots.push({
+            slotId: `placeholder-${i}`,
+            bookTitle,
+            question: '',
+            answer: '',
+            isPlaceholder: true
+          });
+        }
+      }
+
+      return slots;
+    }
+
+    // Select a Book & Reset All 4 Cards to Facedown State
+    window.selectBook = function(bookTitle) {
+      state.selectedBook = bookTitle;
+      state.activeCards = buildFourCardSlots(bookTitle);
+      state.flippedMap = {};
+      state.answerShownMap = {};
+
+      const questionCount = state.allItems.filter(item => item.bookTitle === bookTitle).length;
+      activeBookTitleEl.textContent = bookTitle;
+      activeBookMetaEl.textContent = `총 ${questionCount}문항`;
+
+      renderBookList();
+      renderCardsGrid();
+    };
+
+    // Flip Card Between Facedown and Question Front
+    window.toggleFlipCard = function(slotId, event) {
+      if (event) event.stopPropagation();
+      const nextFlipped = !state.flippedMap[slotId];
+      state.flippedMap[slotId] = nextFlipped;
+
+      const innerEl = document.getElementById(`inner-${slotId}`);
+      if (innerEl) {
+        innerEl.classList.toggle('is-flipped', nextFlipped);
+      } else {
+        renderCardsGrid();
+      }
+    };
+
+    // Reveal Answer Inside Flipped Card
+    window.revealAnswer = function(slotId, event) {
+      if (event) event.stopPropagation();
+      state.answerShownMap[slotId] = true;
+      renderCardsGrid();
+    };
+
+    // Render the 4 Flashcards on the Smartboard Grid (Compact ~280px height for 16:9 landscape)
+    function renderCardsGrid() {
+      cardsGrid.innerHTML = state.activeCards.map((card, index) => {
+        const cardNum = index + 1;
+        const isFlipped = !!state.flippedMap[card.slotId];
+        const isAnswerShown = !!state.answerShownMap[card.slotId];
+        const hasAnswer = Boolean(card.answer && card.answer.trim());
+
+        // Placeholder Card (< 4 questions in this book)
+        if (card.isPlaceholder) {
+          return `
+            <div class="w-full h-[270px] sm:h-[280px] xl:h-[295px] rounded-[1.25rem] bg-slate-200/70 border-2 border-dashed border-slate-300 p-4 flex flex-col items-center justify-center text-center select-none">
+              <div class="w-11 h-11 rounded-xl bg-slate-300/70 text-slate-500 font-en font-extrabold text-base flex items-center justify-center mb-2">
+                ${cardNum}
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full bg-slate-300/80 text-slate-600 font-en font-bold text-[11px] mb-1.5 max-w-[90%] truncate">
+                ${escapeHTML(card.bookTitle)}
+              </span>
+              <p class="text-slate-600 font-extrabold text-sm sm:text-base">준비 중인 질문</p>
+              <p class="text-slate-400 text-[11px] mt-1">시트에 ${cardNum}번 질문을 추가하면 자동 표시됩니다.</p>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="w-full h-[270px] sm:h-[280px] xl:h-[295px] perspective-stage select-none">
+            <div id="inner-${card.slotId}" class="flip-card-inner ${isFlipped ? 'is-flipped' : ''}">
+              
+              <!-- ========================================================= -->
+              <!-- BACK OF CARD (Initial Facedown State - Compact Landscape) -->
+              <!-- ========================================================= -->
+              <div
+                onclick="toggleFlipCard('${card.slotId}')"
+                role="button"
+                tabindex="0"
+                aria-label="Card ${cardNum} 뒤집어서 질문 보기"
+                class="flip-card-face card-facedown-bg border-[2.5px] border-indigo-400/40 hover:border-indigo-300 shadow-md hover:shadow-lg p-3.5 sm:p-4 flex flex-col justify-between cursor-pointer transition-all group"
+              >
+                <div class="w-full h-full rounded-xl border border-white/15 p-3 sm:p-3.5 flex flex-col justify-between">
+                  
+                  <!-- Top Row: Card Number & Book Title Badge -->
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="px-2.5 py-0.5 rounded-lg bg-white/15 text-white font-en font-extrabold text-xs border border-white/20 shrink-0">
+                      ${cardNum}번 카드
+                    </span>
+                    <span class="px-2.5 py-0.5 rounded-full bg-white/10 text-indigo-100 font-en font-bold text-[11px] truncate max-w-[65%] border border-white/10">
+                      ${escapeHTML(card.bookTitle)}
+                    </span>
+                  </div>
+
+                  <!-- Center Emblem -->
+                  <div class="my-auto flex flex-col items-center justify-center text-center">
+                    <div class="w-14 h-14 rounded-full bg-white/10 border-2 border-white/25 flex items-center justify-center mb-1.5 group-hover:scale-110 group-hover:bg-indigo-500/40 transition-all duration-300 shadow-inner">
+                      <span class="font-en font-extrabold text-2xl text-white tracking-tight">Q${cardNum}</span>
+                    </div>
+                    <p class="text-white font-extrabold text-base tracking-tight">
+                      Card ${cardNum}
+                    </p>
+                  </div>
+
+                  <!-- Bottom Touch Prompt -->
+                  <div class="w-full py-2 px-3 rounded-xl bg-white/15 group-hover:bg-white text-white group-hover:text-slate-900 font-extrabold text-xs sm:text-sm text-center transition-colors">
+                    👆 터치해서 질문 보기
+                  </div>
+
+                </div>
+              </div>
+
+              <!-- ========================================================= -->
+              <!-- FRONT OF CARD (Flipped: Compact Question + Answer Box)    -->
+              <!-- ========================================================= -->
+              <div class="flip-card-face flip-card-front bg-white border-2 border-indigo-200 shadow-md p-3.5 sm:p-4 flex flex-col justify-between">
+                
+                <!-- Top Header: Q Badge + '질문 듣기' TTS + '다시 뒤집기' Button -->
+                <div class="flex items-center justify-between gap-1.5 shrink-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="px-2.5 py-0.5 rounded-lg bg-indigo-600 text-white font-en font-extrabold text-xs">
+                      Q${cardNum}
+                    </span>
+                    <button
+                      type="button"
+                      onclick="speakEnglish('${escapeHTML(card.question).replace(/'/g, "\\'")}', event)"
+                      title="영어 질문 발음 듣기"
+                      class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-extrabold transition active:scale-95 cursor-pointer"
+                    >
+                      <span>🔊</span>
+                      <span>질문 듣기</span>
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onclick="toggleFlipCard('${card.slotId}', event)"
+                    title="카드 다시 덮기"
+                    class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[11px] font-bold transition cursor-pointer"
+                  >
+                    <span>↺</span>
+                    <span>덮기</span>
+                  </button>
+                </div>
+
+                <!-- Middle Area: Compact Question + Conditional Green Answer Box -->
+                <div class="my-auto flex flex-col items-center justify-center text-center px-1 py-1.5 space-y-2.5">
+                  <h3 class="font-en font-extrabold text-slate-900 ${isAnswerShown ? 'text-base sm:text-lg xl:text-xl' : 'text-lg sm:text-xl xl:text-[1.35rem]'} leading-snug tracking-tight break-words max-w-full transition-all">
+                    ${escapeHTML(card.question)}
+                  </h3>
+
+                  ${isAnswerShown ? `
+                    <div class="animate-reveal w-full rounded-xl bg-emerald-50 border-2 border-emerald-400 px-3 py-2 shadow-2xs">
+                      <div class="flex items-center justify-center gap-1.5 mb-0.5">
+                        <span class="px-2 py-0.2 rounded-full bg-emerald-600 text-white font-en font-extrabold text-[10px] uppercase tracking-wider">
+                          Answer
+                        </span>
+                        ${hasAnswer ? `
+                          <button
+                            type="button"
+                            onclick="speakEnglish('${escapeHTML(card.answer).replace(/'/g, "\\'")}', event)"
+                            class="inline-flex items-center gap-1 px-2 py-0.2 rounded-full bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-extrabold transition cursor-pointer"
+                          >
+                            <span>🔊</span>
+                            <span>듣기</span>
+                          </button>
+                        ` : ''}
+                      </div>
+                      <p class="font-en font-extrabold text-emerald-950 text-base sm:text-lg leading-tight break-words">
+                        ${hasAnswer
+                          ? escapeHTML(card.answer)
+                          : '<span class="font-sans text-sm font-extrabold text-amber-700">(정답 미입력)</span>'}
+                      </p>
+                    </div>
+                  ` : ''}
+                </div>
+
+                <!-- Bottom Action Area: Compact '정답 확인' Button -->
+                <div class="shrink-0">
+                  ${!isAnswerShown ? `
+                    <button
+                      type="button"
+                      onclick="revealAnswer('${card.slotId}', event)"
+                      class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm sm:text-base shadow-xs hover:shadow-sm flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer"
+                    >
+                      <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      <span>정답 확인</span>
+                    </button>
+                  ` : `
+                    <div class="w-full py-1.5 px-3 rounded-lg bg-emerald-100/70 text-emerald-800 font-extrabold text-xs text-center">
+                      ✓ 정답 공개 완료
+                    </div>
+                  `}
+                </div>
+
+              </div>
+
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =====================================================================
+    // EVENT LISTENERS (SEARCH + AUTOCOMPLETE PREVIEW, TOOLBAR, MODAL)
+    // =====================================================================
+    bookSearchInput.addEventListener('focus', () => {
+      openSearchDropdown();
+    });
+
+    bookSearchInput.addEventListener('click', () => {
+      openSearchDropdown();
+    });
+
+    bookSearchInput.addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      state.highlightedIndex = -1;
+      renderBookList();
+      openSearchDropdown();
+    });
+
+    bookSearchInput.addEventListener('keydown', (e) => {
+      const matches = getFilteredBooks();
+
+      if (e.key === 'Escape') {
+        closeSearchDropdown();
+        return;
+      }
+
+      if (!state.isDropdownOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+        openSearchDropdown();
+        return;
+      }
+
+      if (matches.length === 0) return;
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        state.highlightedIndex = (state.highlightedIndex + 1) % matches.length;
+        renderSearchPreviewDropdown();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        state.highlightedIndex = (state.highlightedIndex - 1 + matches.length) % matches.length;
+        renderSearchPreviewDropdown();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const targetIndex = state.highlightedIndex >= 0 ? state.highlightedIndex : 0;
+        if (matches[targetIndex]) {
+          selectBookFromPreview(matches[targetIndex]);
+        }
+      }
+    });
+
+    // Close Search Preview Dropdown when clicking outside
+    document.addEventListener('click', (e) => {
+      if (searchWrapper && !searchWrapper.contains(e.target)) {
+        closeSearchDropdown();
+      }
+    });
+
+    clearSearchBtn.addEventListener('click', () => {
+      state.searchQuery = '';
+      state.highlightedIndex = -1;
+      bookSearchInput.value = '';
+      renderBookList();
+      openSearchDropdown();
+      bookSearchInput.focus();
+    });
+
+    showAllBooksBtn.addEventListener('click', () => {
+      state.searchQuery = '';
+      state.highlightedIndex = -1;
+      bookSearchInput.value = '';
+      renderBookList();
+      openSearchDropdown();
+      bookSearchInput.focus();
+    });
+
+    headerQuickRefreshBtn.addEventListener('click', async () => {
+      const savedUrl = localStorage.getItem(STORAGE_KEYS.URL) || DEFAULT_SHEET_URL;
+      const savedTab = localStorage.getItem(STORAGE_KEYS.TAB) || '';
+      headerQuickRefreshBtn.disabled = true;
+      try {
+        await fetchFromGoogleSheet(savedUrl, savedTab, false);
+        showToast(`구글 시트 동기화 완료 (${state.allItems.length}문항)`, '🔄');
+      } catch (err) {
+        showToast(err.message, '⚠️');
+      } finally {
+        headerQuickRefreshBtn.disabled = false;
+      }
+    });
+
+    flipAllBackBtn.addEventListener('click', () => {
+      state.flippedMap = {};
+      state.answerShownMap = {};
+      renderCardsGrid();
+      showToast('카드 4장을 모두 다시 뒤집었습니다.', '↺');
+    });
+
+    shuffleCardsBtn.addEventListener('click', () => {
+      const arr = [...state.activeCards];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      state.activeCards = arr;
+      state.flippedMap = {};
+      state.answerShownMap = {};
+      renderCardsGrid();
+      showToast('4장의 카드 위치를 무작위로 섞었습니다.', '🔀');
+    });
+
+    // Modal Open / Close
+    window.openSyncModal = function() {
+      syncModal.classList.remove('hidden');
+      syncModal.classList.add('flex');
+      urlSyncFeedback.classList.add('hidden');
+    };
+
+    window.closeSyncModal = function() {
+      syncModal.classList.add('hidden');
+      syncModal.classList.remove('flex');
+    };
+
+    syncModal.addEventListener('click', (e) => {
+      if (e.target === syncModal) closeSyncModal();
+    });
+
+    // Modal Tab Switching
+    document.querySelectorAll('.modal-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const targetPanel = btn.dataset.tab;
+        document.querySelectorAll('.modal-tab-btn').forEach(b => {
+          b.classList.remove('border-indigo-600', 'text-indigo-600');
+          b.classList.add('border-transparent', 'text-slate-500');
+        });
+        btn.classList.add('border-indigo-600', 'text-indigo-600');
+        btn.classList.remove('border-transparent', 'text-slate-500');
+
+        document.querySelectorAll('.modal-tab-panel').forEach(panel => {
+          panel.classList.toggle('hidden', panel.id !== targetPanel);
+        });
+      });
+    });
+
+    // Save & Sync URL Button
+    async function handleManualSheetSync(buttonEl, defaultLabel) {
+      const url = sheetUrlInput.value.trim() || DEFAULT_SHEET_URL;
+      const tab = sheetTabInput.value.trim();
+
+      urlSyncFeedback.classList.remove('hidden', 'bg-red-50', 'text-red-700', 'bg-emerald-50', 'text-emerald-700');
+      buttonEl.disabled = true;
+      buttonEl.textContent = '시트 불러오는 중...';
+
+      try {
+        await fetchFromGoogleSheet(url, tab, false);
+        urlSyncFeedback.classList.add('bg-emerald-50', 'text-emerald-700');
+        urlSyncFeedback.textContent = `연동 성공! 총 ${state.allItems.length}개의 질문 데이터를 불러왔습니다.`;
+        showToast(`구글 시트 동기화 완료 (${state.allItems.length}문항)`, '✅');
+        setTimeout(() => closeSyncModal(), 800);
+      } catch (err) {
+        urlSyncFeedback.classList.add('bg-red-50', 'text-red-700');
+        urlSyncFeedback.textContent = err.message;
+      } finally {
+        buttonEl.disabled = false;
+        buttonEl.textContent = defaultLabel;
+      }
+    }
+
+    saveAndSyncBtn.addEventListener('click', () => {
+      handleManualSheetSync(saveAndSyncBtn, '불러오기 및 저장');
+    });
+
+    refreshSyncBtn.addEventListener('click', () => {
+      handleManualSheetSync(refreshSyncBtn, '🔄 새로고침(동기화)');
+    });
+
+    // Apply Copy-Paste Text Data
+    applyPasteBtn.addEventListener('click', () => {
+      const parsed = parseSheetText(pasteTextarea.value);
+      if (parsed.length === 0) {
+        showToast('인식된 질문 데이터가 없습니다. 열 구성을 확인해주세요.', '⚠️');
+        return;
+      }
+
+      state.allItems = parsed;
+      localStorage.setItem(STORAGE_KEYS.ITEMS, JSON.stringify(parsed));
+      state.searchQuery = '';
+      bookSearchInput.value = '';
+
+      const books = getUniqueBookTitles();
+      syncBadge.textContent = `직접 입력 적용됨 (${parsed.length}문항)`;
+      syncBadge.className = 'px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-extrabold border border-emerald-200';
+
+      renderBookList();
+      selectBook(books[0]);
+      closeSyncModal();
+      showToast(`총 ${parsed.length}개 문항이 적용되었습니다!`, '📋');
+    });
+
+    // Restore Built-in Default Data
+    resetDefaultDataBtn.addEventListener('click', () => {
+      state.allItems = [...BUILTIN_QUIZ_DATA];
+      localStorage.removeItem(STORAGE_KEYS.ITEMS);
+      state.searchQuery = '';
+      bookSearchInput.value = '';
+      syncBadge.textContent = '기본 데이터 준비됨';
+      renderBookList();
+      selectBook('Grandad and Meg');
+      closeSyncModal();
+      showToast('기본 예제 데이터로 복원되었습니다.', '📖');
+    });
+
+    // =====================================================================
+    // INITIALIZE APPLICATION ON PAGE LOAD
+    // =====================================================================
+    async function initApp() {
+      // 1. Load cached items or built-in fallback immediately for instant rendering
+      try {
+        const cachedItems = localStorage.getItem(STORAGE_KEYS.ITEMS);
+        if (cachedItems) {
+          const parsed = JSON.parse(cachedItems);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            state.allItems = parsed;
+          } else {
+            state.allItems = [...BUILTIN_QUIZ_DATA];
+          }
+        } else {
+          state.allItems = [...BUILTIN_QUIZ_DATA];
+        }
+      } catch (e) {
+        state.allItems = [...BUILTIN_QUIZ_DATA];
+      }
+
+      const savedUrl = localStorage.getItem(STORAGE_KEYS.URL) || DEFAULT_SHEET_URL;
+      const savedTab = localStorage.getItem(STORAGE_KEYS.TAB) || '';
+      sheetUrlInput.value = savedUrl;
+      sheetTabInput.value = savedTab;
+
+      renderBookList();
+      selectBook(state.selectedBook);
+
+      // 2. Automatically attempt live fetch from the Google Spreadsheet GViz CSV endpoint
+      await fetchFromGoogleSheet(savedUrl, savedTab, true);
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
